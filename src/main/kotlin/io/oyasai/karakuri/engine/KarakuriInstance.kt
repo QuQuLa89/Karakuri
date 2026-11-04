@@ -549,9 +549,6 @@ class KarakuriInstance(
     showPrimary: Boolean,
     rotation: Quaternionf
   ) {
-    if (secondaryParts.isEmpty()) {
-      setupDualEntities(axis)
-    }
     recordRotation(rotation)
     val yawDeg = if (axis == Axis.Z) 90.0f else 0.0f
     val isFirstActivation = !isYawModeActive
@@ -789,9 +786,8 @@ class KarakuriInstance(
       // 全パーツ同一の剛体並進 T = p - R*p を適用し、更新時点の接合部誤差を数学的に 0.0mm に固定
       val rotatedPivot = Vector3f(pivot).rotate(rotation)
       Vector3f(pivot).sub(rotatedPivot)
-    } else if (dynamicCompMode == DynamicCompMode.V2_ORTHO_T1 && durationTicks == 1) {
-      // v2-Ortho-T1: 1-tick 独立検証モード (durationTicks=1, 回転面直交射影即時補正)
-      // 統合ON/OFF問わず、ピボットから離れた全パーツの弦誤差を相殺して五角形公転を完全排除
+    } else if ((dynamicCompMode == DynamicCompMode.V2_ORTHO_T1 || dynamicCompMode == DynamicCompMode.YAW_SPIN) && durationTicks == 1) {
+      // v2-Ortho-T1 / YAW_SPIN (X/Z軸): 1-tick 直交射影補正
       // 回転軸ベクトル a を取得し、pivot を軸平行成分と回転平面直交成分に分解
       val axisVec = getActiveRotationAxis()?.vector ?: Vector3f(0f, 0f, 1f)
       val dot = pivot.dot(axisVec)
@@ -799,14 +795,17 @@ class KarakuriInstance(
       val pPerp = Vector3f(pivot).sub(pParallel)
 
       // 軸平行成分の変位量を評価 (ワールド固定座標系)
-      // 単一軸回転時は R(pParallel) == pParallel (変位 0)。多軸合成時は R(pParallel) != pParallel となる。
       val rotatedParallelCurr = Vector3f(pParallel).rotate(rotation)
       val deltaParallel = Vector3f(rotatedParallelCurr).sub(pParallel).length()
 
       if (deltaParallel < 0.005f) {
-        // 単一軸回転時: 従来の直交射影ミニマックス補正 (統合ON g=1.121269, 統合OFF g=1.0) を完全維持
+        // 単一軸回転時: YAW_SPIN 時は個別・統合問わず 256 RPM ミニマックス動径ブースト (g=1.121269) を全パーツに適用！
         val rotatedPerpCurr = Vector3f(pPerp).rotate(rotation)
-        val g = if (isMergedBlockDisplay) 1.121269f else 1.0f
+        val g = if (dynamicCompMode == DynamicCompMode.YAW_SPIN) {
+          1.121269f
+        } else {
+          if (isMergedBlockDisplay) 1.121269f else 1.0f
+        }
         Vector3f(pPerp).sub(Vector3f(rotatedPerpCurr).mul(g))
       } else {
         // 多軸合成回転時: 一般剛体式へ安全フォールバック (数mの位置飛び・姿勢破壊を防止)
