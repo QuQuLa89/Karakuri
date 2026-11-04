@@ -622,7 +622,7 @@ class KarakuriInstance(
 
             return if (axis == Axis.Z) {
                 val localT = Vector3f(worldT.z, worldT.y, -worldT.x)
-                val leftRot = Quaternionf().rotateY(-PI.toFloat() / 2f).mul(kRot)
+                val leftRot = Quaternionf().rotateY(PI.toFloat() / 2f).mul(kRot)
                 Pair(localT, leftRot)
             } else {
                 Pair(worldT, Quaternionf(kRot))
