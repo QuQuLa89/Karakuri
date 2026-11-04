@@ -549,6 +549,9 @@ class KarakuriInstance(
     showPrimary: Boolean,
     rotation: Quaternionf
   ) {
+    if (secondaryParts.isEmpty()) {
+      setupDualEntities(axis)
+    }
     recordRotation(rotation)
     val yawDeg = if (axis == Axis.Z) 90.0f else 0.0f
     val isFirstActivation = !isYawModeActive

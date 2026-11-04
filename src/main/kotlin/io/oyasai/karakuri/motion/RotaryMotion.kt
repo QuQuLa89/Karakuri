@@ -90,9 +90,12 @@ class ContinuousSpinMotion(
 
   private var currentOrientation: Quaternionf = Quaternionf()
   private var currentYawDeg: Float = 0f
+  private var currentPitchDeg: Float = 0f
 
   fun resetOrientation() {
     currentOrientation = Quaternionf()
+    currentYawDeg = 0f
+    currentPitchDeg = 0f
     stepCount = 0L
   }
 
@@ -106,11 +109,17 @@ class ContinuousSpinMotion(
   }
 
   override fun onStart(instance: KarakuriInstance) {
-    if (instance.dynamicCompMode != KarakuriInstance.DynamicCompMode.YAW_SPIN || axis != Axis.Y) {
-      instance.restoreFromYawMode()
-      instance.cleanupDualEntities()
-    }
+    instance.restoreFromYawMode()
+    instance.cleanupDualEntities()
     currentYawDeg = 0f
+    currentPitchDeg = 0f
+
+    if (instance.dynamicCompMode == KarakuriInstance.DynamicCompMode.YAW_SPIN) {
+      if (axis == Axis.X || axis == Axis.Z) {
+        instance.setupDualEntities(axis)
+      }
+    }
+
     baseIsClockwise = degreesPerSecond >= 0
     currentOrientation = if (instance.currentRotation.lengthSquared() > 0.001f) {
       Quaternionf(instance.currentRotation).normalize()
@@ -158,9 +167,25 @@ class ContinuousSpinMotion(
 
     currentOrientation = nextOrientation
 
-    if (instance.dynamicCompMode == KarakuriInstance.DynamicCompMode.YAW_SPIN && axis == Axis.Y) {
-      currentYawDeg = (currentYawDeg + deltaDeg) % 360f
-      instance.applyYawRotation(currentYawDeg, currentOrientation)
+    if (instance.dynamicCompMode == KarakuriInstance.DynamicCompMode.YAW_SPIN) {
+      if (axis == Axis.Y) {
+        currentYawDeg = (currentYawDeg + deltaDeg) % 360f
+        instance.applyYawRotation(currentYawDeg, currentOrientation)
+      } else if (axis == Axis.X || axis == Axis.Z) {
+        currentPitchDeg = (currentPitchDeg + deltaDeg) % 360f
+        var normAngle = currentPitchDeg
+        while (normAngle > 180f) normAngle -= 360f
+        while (normAngle <= -180f) normAngle += 360f
+
+        val showPrimary = kotlin.math.abs(normAngle) <= 90.0f
+        val primaryPitch = normAngle.coerceIn(-90.0f, 90.0f)
+        val secRaw = if (normAngle > 0f) normAngle - 180f else normAngle + 180f
+        val secondaryPitch = secRaw.coerceIn(-90.0f, 90.0f)
+
+        instance.applyDualPitchRotation(axis, primaryPitch, secondaryPitch, showPrimary, currentOrientation)
+      } else {
+        instance.applyRotation(currentOrientation, durationTicks = 1, delayTicks = 0)
+      }
     } else {
       // 基準設定: durationTicks = 2, delayTicks = 0 (V2_ORTHO_T1 および RIGID_SYNC 検証時のみ 1-tick 補間)
       val targetDuration = if (

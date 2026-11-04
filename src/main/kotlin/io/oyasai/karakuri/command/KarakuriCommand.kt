@@ -495,7 +495,7 @@ class KarakuriCommand(
         player.playSound(player.location, Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 2.0f)
       }
       KarakuriInstance.DynamicCompMode.YAW_SPIN -> {
-        player.sendMessage(Component.text("🔬 [${inst.id}] 動的サジッタ補正を【yaw (Y軸Yaw首振り真円モード)】に設定しました。（中心軸テレポート補間、サジッタ誤差0.000mm、256RPM完全対応）", NamedTextColor.LIGHT_PURPLE))
+        player.sendMessage(Component.text("🔬 [${inst.id}] 動的サジッタ補正を【yaw (全軸真円テレポート回転モード)】に設定しました。（Y軸Yaw首振り & X/Z軸デュアルPitch首振り、サジッタ誤差0.000mm、256RPM完全対応）", NamedTextColor.LIGHT_PURPLE))
         player.playSound(player.location, Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 2.0f)
       }
     }
