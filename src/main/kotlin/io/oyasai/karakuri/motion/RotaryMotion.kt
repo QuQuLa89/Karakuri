@@ -94,11 +94,13 @@ class ContinuousSpinMotion(
     private var currentOrientation: Quaternionf = Quaternionf()
     private var currentYawDeg: Float = 0f
     private var currentPitchBaseDeg: Float = 0f
+    private var initialTilt: Quaternionf = Quaternionf()
 
     fun resetOrientation() {
         currentOrientation = Quaternionf()
         currentYawDeg = 0f
         currentPitchBaseDeg = 0f
+        initialTilt = Quaternionf()
         stepCount = 0L
     }
 
@@ -125,6 +127,7 @@ class ContinuousSpinMotion(
             } else {
                 Quaternionf()
             }
+        initialTilt = Quaternionf(currentOrientation)
         // 回転開始時の安全初期化: 過去のQuaternion履歴を初期姿勢で揃える
         instance.resetRotationHistory(currentOrientation)
         org.bukkit.Bukkit.getLogger().info(
@@ -178,7 +181,7 @@ class ContinuousSpinMotion(
         if (instance.dynamicCompMode == KarakuriInstance.DynamicCompMode.YAW_SPIN) {
             if (axis == Axis.Y) {
                 currentYawDeg = (currentYawDeg + deltaDeg) % 360f
-                instance.applyYawRotation(currentYawDeg, currentOrientation)
+                instance.applyYawRotation(currentYawDeg, currentOrientation, initialTilt)
             } else if (axis == Axis.X || axis == Axis.Z) {
                 val halfDelta = deltaDeg * 0.5f
                 val centerDeg = currentPitchBaseDeg + halfDelta

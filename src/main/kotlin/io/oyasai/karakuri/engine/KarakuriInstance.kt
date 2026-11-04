@@ -319,7 +319,7 @@ class KarakuriInstance(
     /**
      * Entity Integration ON 時の高速回転動的サジッタ逆算補正モード（検証用トグル、デフォルト OFF）
      */
-    var dynamicCompMode: DynamicCompMode = DynamicCompMode.OFF
+    var dynamicCompMode: DynamicCompMode = DynamicCompMode.YAW_SPIN
 
     // 後方互換用プロパティ
     var enableDynamicCompensation: Boolean
@@ -408,25 +408,40 @@ class KarakuriInstance(
     fun applyYawRotation(
         yawDeg: Float,
         rotation: Quaternionf,
+        initialTilt: Quaternionf = Quaternionf(),
     ) {
         recordRotation(rotation)
         val isFirstActivation = !isYawModeActive
 
-        // 初回アクティブ化時、またはYawモード未適用の場合、固定オフセットTransformationを設定
+        // 初回アクティブ化時、またはYawモード未適用の場合、初期傾き(initialTilt)を反映した固定Transformationを設定
         if (isFirstActivation) {
             isYawModeActive = true
 
-            val priLeftRot = getPrimaryLeftRotation(Axis.Y)
-            val rootTranslation = getPrimaryTranslation(Axis.Y, displayEntity, originalBlockData, originLocation)
+            fun computeYawTransAndRot(
+                entity: Display,
+                blockData: org.bukkit.block.data.BlockData?,
+                partOrigin: Location,
+            ): Pair<Vector3f, Quaternionf> {
+                val offset = getBaseEntityOffset(entity, blockData)
+                val dx = (worldPivotLocation.x - (partOrigin.x + offset.x.toDouble())).toFloat()
+                val dy = (worldPivotLocation.y - (partOrigin.y + offset.y.toDouble())).toFloat()
+                val dz = (worldPivotLocation.z - (partOrigin.z + offset.z.toDouble())).toFloat()
+                val oVec = Vector3f(-dx, -dy, -dz)
+                val tiltedT = Vector3f(oVec).rotate(initialTilt)
+                val tiltedRot = Quaternionf(initialTilt)
+                return Pair(tiltedT, tiltedRot)
+            }
+
+            val (rootT, rootL) = computeYawTransAndRot(displayEntity, originalBlockData, originLocation)
             displayEntity.interpolationDuration = 0
-            displayEntity.transformation = Transformation(rootTranslation, priLeftRot, scale, initialRightRotation)
+            displayEntity.transformation = Transformation(rootT, rootL, scale, initialRightRotation)
 
             // 追加パーツ
             for (part in additionalParts) {
                 if (!part.displayEntity.isValid) continue
-                val partTranslation = getPrimaryTranslation(Axis.Y, part.displayEntity, part.originalBlockData, part.originLocation)
+                val (partT, partL) = computeYawTransAndRot(part.displayEntity, part.originalBlockData, part.originLocation)
                 part.displayEntity.interpolationDuration = 0
-                part.displayEntity.transformation = Transformation(partTranslation, priLeftRot, part.partScale, part.initialRightRotation)
+                part.displayEntity.transformation = Transformation(partT, partL, part.partScale, part.initialRightRotation)
             }
         }
 
