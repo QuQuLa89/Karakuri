@@ -802,7 +802,13 @@ class KarakuriInstance(
         // 単一軸回転時: YAW_SPIN 時は個別・統合問わず 256 RPM ミニマックス動径ブースト (g=1.121269) を全パーツに適用！
         val rotatedPerpCurr = Vector3f(pPerp).rotate(rotation)
         val g = if (dynamicCompMode == DynamicCompMode.YAW_SPIN) {
-          1.121269f
+          if (lastDeltaAngleDeg > 0.01f) {
+            val halfRad = Math.toRadians((lastDeltaAngleDeg * 0.5).toDouble())
+            val cosHalf = kotlin.math.cos(halfRad).toFloat()
+            if (cosHalf > 0.01f) {
+              (2.0f / (1.0f + cosHalf)).coerceIn(1.0f, 1.35f)
+            } else 1.0f
+          } else 1.0f
         } else {
           if (isMergedBlockDisplay) 1.121269f else 1.0f
         }
